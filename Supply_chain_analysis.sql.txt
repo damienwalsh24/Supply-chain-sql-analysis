@@ -1,0 +1,76 @@
+/* ============================================================================
+PROJECT: Smart Logistics & Supply Chain Optimization Analysis
+AUTHOR: Damien Walsh
+DATABASE: Google BigQuery
+DESCRIPTION: End-to-end SQL analysis evaluating fleet delay rates, root-cause 
+             bottlenecks, inventory stockout risks, and asset rankings.
+============================================================================
+*/
+
+-- ----------------------------------------------------------------------------
+-- QUERY 1: Fleet Delay Rate & Shipment Performance by Asset
+-- Purpose: Calculates total shipments, delayed counts, and exact delay % per truck.
+-- ----------------------------------------------------------------------------
+SELECT 
+  Asset_ID,
+  COUNT(*) AS total_shipments,
+  SUM(CASE WHEN Shipment_Status = 'Delayed' THEN 1 ELSE 0 END) AS delayed_shipments,
+  ROUND(SUM(CASE WHEN Shipment_Status = 'Delayed' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS delay_rate_pct
+FROM `project-32ca825d-9a89-47ec-943.Supply_Chain.Logistics_data`
+GROUP BY Asset_ID
+ORDER BY delay_rate_pct DESC;
+
+
+-- ----------------------------------------------------------------------------
+-- QUERY 2: Root-Cause Delay & Traffic Bottleneck Analysis
+-- Purpose: Identifies primary delay reasons and average wait times by traffic condition.
+-- ----------------------------------------------------------------------------
+SELECT 
+  Logistics_Delay_Reason,
+  Traffic_Status,
+  COUNT(*) AS incident_count,
+  ROUND(AVG(Waiting_Time), 1) AS avg_wait_time_mins
+FROM `project-32ca825d-9a89-47ec-943.Supply_Chain.Logistics_data`
+WHERE Shipment_Status = 'Delayed'
+GROUP BY Logistics_Delay_Reason, Traffic_Status
+ORDER BY incident_count DESC;
+
+
+-- ----------------------------------------------------------------------------
+-- QUERY 3: Inventory Risk Tiers & Revenue Exposure
+-- Purpose: Segments stock levels using CASE WHEN to measure delayed high-value orders.
+-- ----------------------------------------------------------------------------
+SELECT 
+  CASE 
+    WHEN Inventory_Level < 150 THEN 'Critical Low (<150)'
+    WHEN Inventory_Level BETWEEN 150 AND 300 THEN 'Moderate (150-300)'
+    ELSE 'Healthy (>300)'
+  END AS inventory_tier,
+  Shipment_Status,
+  COUNT(*) AS shipment_count,
+  ROUND(AVG(User_Transaction_Amount), 2) AS avg_order_value
+FROM `project-32ca825d-9a89-47ec-943.Supply_Chain.Logistics_data`
+GROUP BY inventory_tier, Shipment_Status
+ORDER BY inventory_tier, Shipment_Status;
+
+
+-- ----------------------------------------------------------------------------
+-- QUERY 4: Fleet Bottleneck Ranking (CTE + Window Function)
+-- Purpose: Uses a Common Table Expression (CTE) and RANK() to rank fleet bottlenecks.
+-- ----------------------------------------------------------------------------
+WITH TruckMetrics AS (
+  SELECT 
+    Asset_ID,
+    COUNT(*) AS total_trips,
+    ROUND(AVG(Waiting_Time), 1) AS avg_wait_mins,
+    SUM(CASE WHEN Shipment_Status = 'Delayed' THEN 1 ELSE 0 END) AS total_delays
+  FROM `project-32ca825d-9a89-47ec-943.Supply_Chain.Logistics_data`
+  GROUP BY Asset_ID
+)
+SELECT 
+  Asset_ID,
+  total_trips,
+  total_delays,
+  avg_wait_mins,
+  RANK() OVER (ORDER BY total_delays DESC, avg_wait_mins DESC) AS bottleneck_rank
+FROM TruckMetrics;
