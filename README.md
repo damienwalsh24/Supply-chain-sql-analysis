@@ -14,5 +14,4 @@ An end-to-end operational SQL analysis evaluating fleet delivery performance, ro
 
 ### Operational Recommendations
 1. **Preventative Fleet Maintenance & Route Auditing:** Audit **Truck_4** and **Truck_10** for mechanical reliability and dispatch scheduling to reduce their >38% delay rates.
-2. **Priority Dispatch for Low-Stock SKUs:** Flag orders tied to inventory levels under 150 units for expedited carrier routing to protect high-value ($329+ AOV) transactions.# Supply-chain-sql-analysis
-SQL-driven supply chain &amp; Logistics bottleneck analysis using Google BigQuery
+2. **Priority Dispatch for Low-Stock SKUs:** Flag orders tied to inventory levels under 150 units for expedited carrier routing to protect high-value ($329+ AOV) transactions.
